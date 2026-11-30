@@ -10,7 +10,7 @@
     {
       "binding": "DB",
       "database_name": "voltesa-esa",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "5ced39ab-8c70-499f-8ec1-4b0b835b241b",
       "migrations_dir": "migrations"
     }
   ]

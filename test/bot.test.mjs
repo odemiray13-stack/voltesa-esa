@@ -12,6 +12,7 @@ function setup(t, simulate = () => Response.json({ ok: true })) {
   const messages = [];
   const telegram = async (url, request) => {
     assert.equal(new URL(url).origin, 'https://api.telegram.org');
+    assert.equal(request.redirect, 'manual');
     const data = JSON.parse(request.body);
     assert.equal(data.protect_content, true);
     messages.push(data);
@@ -38,29 +39,35 @@ function campaign(title = 'Kampanya') {
 test('webhook requires its secret and ignores group traffic', async t => {
   const { send, messages, DB } = setup(t);
   assert.equal((await send('/start', { secret: 'wrong' })).status, 403);
-  assert.equal((await send('/start', { type: 'group' })).status, 200);
+  const group = await send('/start', { type: 'group' });
+  assert.equal(group.status, 200);
+  assert.deepEqual(await group.json(), { ok: true });
   assert.equal(await first(DB, 'SELECT * FROM people'), null);
   assert.equal(messages.length, 0);
 });
 
 test('Telegram approval gates reads against the same database as the web panel', async t => {
   const { send, messages, DB } = setup(t);
-  await send('/ozet');
-  assert.match(messages.at(-1).text, /start/);
-  await send('/start');
-  assert.match(messages.at(-1).text, /onayı bekliyor/);
-  await send('/ozet');
-  assert.doesNotMatch(messages.at(-1).text, /Günlük satış/);
+  const reply = async command => {
+    const response = await send(command);
+    assert.equal(response.status, 200);
+    const data = await response.json();
+    assert.equal(data.method, 'sendMessage');
+    assert.equal(data.chat_id, 101);
+    assert.equal(data.protect_content, true);
+    return data.text;
+  };
+  assert.match(await reply('/ozet'), /start/);
+  assert.match(await reply('/start'), /onayı bekliyor/);
+  assert.doesNotMatch(await reply('/ozet'), /Günlük satış/);
   await run(DB, "UPDATE people SET status = 'approved'");
   await saveDaily(DB, { day: today(), rows: [{ channel_id: 1, uploaded: 5, uploading: 3, sales: 19, revenue: 12600, target: 50 }] });
   await saveCampaign(DB, { ...campaign('Ortak kampanya'), notify: false }, true);
-  await send('/ozet');
-  assert.match(messages.at(-1).text, /Günlük satış: 19/);
-  await send('/kampanyalar');
-  assert.match(messages.at(-1).text, /Ortak kampanya/);
+  assert.match(await reply('/ozet'), /Günlük satış: 19/);
+  assert.match(await reply('/kampanyalar'), /Ortak kampanya/);
   await run(DB, "UPDATE people SET status = 'denied'");
-  await send('/ozet');
-  assert.equal(messages.at(-1).text, 'Bu hesabın erişimi kapalı.');
+  assert.equal(await reply('/ozet'), 'Bu hesabın erişimi kapalı.');
+  assert.equal(messages.length, 0);
 });
 
 test('announcements are opt-in, claimed once and cancelled for revoked or archived recipients', async t => {
@@ -78,7 +85,7 @@ test('announcements are opt-in, claimed once and cancelled for revoked or archiv
   await setCampaignVisibility(DB, { id: archived.id, action: 'archive' });
   await Promise.all([deliver(env, telegram, 1_000), deliver(env, telegram, 1_000)]);
   assert.equal(messages.length, 1);
-  assert.equal(messages[0].chat_id, '101');
+  assert.equal(messages[0].chat_id, 101);
   assert.match(messages[0].text, /Duyuru/);
   assert.equal((await first(DB, "SELECT COUNT(*) AS total FROM outbox WHERE state = 'cancelled'")).total, 2);
 });
@@ -97,4 +104,14 @@ test('Telegram rate limits defer retry and irreversible errors end delivery', as
   await deliver(env, telegram, 1_180);
   row = await first(DB, 'SELECT state, attempts FROM outbox');
   assert.deepEqual({ ...row }, { state: 'failed', attempts: 2 });
+});
+
+test('a Telegram redirect leaves an announcement queued and does not report delivery', async t => {
+  const { DB, env, telegram, messages } = setup(t, () => Response.redirect('https://example.invalid'));
+  await addPerson(DB, '101');
+  await saveCampaign(DB, campaign(), true);
+  await deliver(env, telegram, 1_000);
+  assert.equal(messages.length, 1);
+  const row = await first(DB, 'SELECT state, attempts, next_at FROM outbox');
+  assert.deepEqual({ ...row }, { state: 'queued', attempts: 1, next_at: 1120 });
 });

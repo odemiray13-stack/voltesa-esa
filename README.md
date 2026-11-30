@@ -60,7 +60,7 @@ npx --yes wrangler@4.161.0 secret put OWNER_EMAIL
 1. Cloudflare Zero Trust’ı **Free** planıyla etkinleştirin. Giriş sağlayıcısı olarak e-posta tek kullanımlık PIN’i veya kurumunuzun doğrulanmış e-posta döndüren kimlik sağlayıcısını etkinleştirin.
 2. Web Worker için `workers.dev` adresinde **Cloudflare Access** korumasını açın. Özel alan adı kullanıyorsanız adresi Worker’a bağlayın ve o adres için bir Access uygulaması oluşturun. İki adresi de açık bırakırsanız ikisinin de korumasını kontrol edin. Üretim önizleme adresleri Wrangler ayarlarında kapalıdır.
 3. **Allow** politikasına sahip e-postasını ve talep oluşturabilecek şirket e-posta alanını veya belirli e-postaları ekleyin. Bu politika kimlerin giriş yapıp talep oluşturabileceğini belirler. Panel verileri için ikinci onay uygulama içinden verilir.
-4. Access uygulamasının **Application Audience (AUD)** değerini `ACCESS_AUD` alanına, takım adresini `ACCESS_TEAM_DOMAIN` alanına yazın. Takım adresi `takim-adiniz.cloudflareaccess.com` biçimindedir. Her iki değer de `wrangler.jsonc` dosyasındaki `vars` bölümündedir.
+4. Access uygulamasının **Application Audience (AUD)** değerini `wrangler.jsonc` dosyasındaki `vars.ACCESS_AUD` alanına yazın. Web Worker, Cloudflare Access tarafından doğrulanan kimliği doğrudan alır. Wrangler, web arayüzü dosyalarını dağıtım sırasında Worker paketine ekler.
 5. `npx --yes wrangler@4.161.0 deploy` komutuyla web Worker’ı güncelleyin. İlk girişte sahip hesabıyla yönetim menüsünü kontrol edin.
 
 Bir ekibin sahip hesabını devretmesi gerektiğinde `OWNER_EMAIL` değerini değiştirin. Eski sahibin normal kullanıcı erişimi de kaldırılacaksa paneldeki eski hesabın durumunu ve Access politikasını kontrol edin. E-posta sahipliği kimlik doğrulamanın parçasıdır. Ayrılan kullanıcıların erişimini kapatın ve varsa e-posta adresi tekrar atanmadan önce eski onay kaydını inceleyin.
@@ -107,7 +107,7 @@ Yayın öncesinde saklanması gereken veri varsa şema güncellemesinden önce D
 ## Proje yapısı
 
 - `public/` Türkçe web arayüzü.
-- `src/app.js` web API’si ve rol kontrolü, `src/auth.js` Access imza doğrulaması.
+- `src/worker.js` Cloudflare Worker girişi, `src/app.js` web API’si ve rol kontrolü, `src/auth.js` Access kimlik doğrulaması.
 - `src/bot.js` bot webhook’u ve duyuru kuyruğu.
 - `migrations/` paylaşılan D1 veritabanı şeması.
 - `local/` yerel önizleme ve SQLite uyarlayıcısı. `test/` erişim, raporlama, kampanya ve Telegram senaryoları.

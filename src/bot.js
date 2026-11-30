@@ -12,22 +12,27 @@ async function equalSecret(left, right) {
   return diff === 0;
 }
 
+function messagePayload(id, text) {
+  return { chat_id: Number(id), text: text.slice(0, 4000), protect_content: true };
+}
+
 async function send(env, id, text, request) {
   const response = await request('https://api.telegram.org/bot' + env.TELEGRAM_BOT_TOKEN + '/sendMessage', {
-    method: 'POST', redirect: 'error', signal: AbortSignal.timeout(8_000),
+    method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(8_000),
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ chat_id: id, text: text.slice(0, 4000), protect_content: true }),
+    body: JSON.stringify(messagePayload(id, text)),
   });
-  const result = await response.json();
-  const retryAfter = Number(result.parameters?.retry_after);
+  const result = await response.json().catch(() => null);
+  const retryAfter = Number(result?.parameters?.retry_after);
   return {
-    ok: response.ok && result.ok === true,
+    ok: response.ok && result?.ok === true,
+    status: response.status,
     permanent: response.status >= 400 && response.status < 500 && ![408, 429].includes(response.status),
     delay: Number.isFinite(retryAfter) && retryAfter > 0 ? Math.min(86_400, retryAfter) : 0,
   };
 }
 
-async function reply(env, update, request) {
+async function reply(env, update) {
   const message = update.message;
   if (message?.chat?.type !== 'private' || !Number.isSafeInteger(message.from?.id)
     || message.from.id <= 0 || message.chat.id !== message.from.id || typeof message.text !== 'string') return;
@@ -68,8 +73,7 @@ async function reply(env, update, request) {
       : person ? 'Erişim talebiniz yönetici onayı bekliyor. Telegram kimliğiniz: ' + id
         : 'Erişim talebi oluşturmak için /start yazın.';
   }
-  // User commands are interactive. A Telegram-side error can be retried by sending the command again.
-  await send(env, id, text, request);
+  return { method: 'sendMessage', ...messagePayload(id, text) };
 }
 
 export async function deliver(env, request = fetch, now = Math.floor(Date.now() / 1_000)) {
@@ -95,6 +99,7 @@ export async function deliver(env, request = fetch, now = Math.floor(Date.now() 
     }
     const count = job.attempts + 1;
     const state = attempt.ok ? 'sent' : attempt.permanent || count >= 5 ? 'failed' : 'queued';
+    if (!attempt.ok) console.warn('VOLTESA Telegram delivery:', state, attempt.status ?? 'connection failed');
     const retry = now + Math.max(60 * 2 ** count, attempt.delay || 0);
     await run(db, "UPDATE outbox SET lease = NULL, state = ?, attempts = ?, next_at = ? WHERE id = ? AND lease = ? AND state = 'queued'",
       state, count, retry, job.id, lease);
@@ -112,12 +117,7 @@ export function createBot(requestTelegram = fetch) {
           throw new AppError(403, 'Webhook erişimi reddedildi.');
         }
         const update = await body(request, 24_000);
-        try {
-          await reply(env, update, requestTelegram);
-        } catch (error) {
-          if (!(error instanceof TypeError || error?.name === 'TimeoutError')) throw error;
-        }
-        return json({ ok: true });
+        return json(await reply(env, update) ?? { ok: true });
       } catch (error) {
         return errorResponse(error);
       }

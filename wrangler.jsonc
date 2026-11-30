@@ -1,25 +1,26 @@
 {
   "$schema": "https://unpkg.com/wrangler/config-schema.json",
   "name": "voltesa-esa",
-  "main": "src/app.js",
+  "main": "src/worker.js",
   "compatibility_date": "2026-06-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": {
-    "directory": "./public",
-    "binding": "ASSETS",
-    "run_worker_first": true
+  "build": {
+    "command": "node scripts/build-web-assets.mjs",
+    "watch_dir": [
+      "public",
+      "scripts"
+    ]
   },
   "vars": {
-    "ACCESS_TEAM_DOMAIN": "TAKIM-ADINIZ.cloudflareaccess.com",
-    "ACCESS_AUD": "",
-    "TELEGRAM_ENABLED": "false"
+    "ACCESS_AUD": "90501ee3cdbd83f5242998d68880d8beca0557c9fc381e833e97ee86f48f7c84",
+    "TELEGRAM_ENABLED": "true"
   },
   "d1_databases": [
     {
       "binding": "DB",
       "database_name": "voltesa-esa",
-      "database_id": "00000000-0000-0000-0000-000000000000",
+      "database_id": "5ced39ab-8c70-499f-8ec1-4b0b835b241b",
       "migrations_dir": "migrations"
     }
   ]
