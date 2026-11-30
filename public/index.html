@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="VOLTESA ESA Elektromarket e-ticaret takip paneli">
+  <title>VOLTESA · ESA Elektromarket</title>
+  <link rel="stylesheet" href="/styles.css">
+  <script src="/app.js" type="module"></script>
+</head>
+<body>
+  <a class="skip" href="#main">İçeriğe geç</a>
+  <div class="layout">
+    <aside class="sidebar">
+      <a class="brand" href="#overview"><span class="brand-mark" aria-hidden="true">V</span><span>VOLTESA<small>ESA ELEKTROMARKET</small></span></a>
+      <nav id="navigation" aria-label="Panel menüsü"></nav>
+      <span class="version">E-Ticaret Paneli · V1.0</span>
+    </aside>
+    <div class="workspace">
+      <header class="topbar">
+        <span id="trail">E-Ticaret Paneli</span>
+        <div class="top-actions">
+          <button type="button" id="theme" class="button theme" aria-label="Temayı değiştir">Tema</button>
+          <span id="identity"></span>
+          <a id="logout" class="logout" href="/cdn-cgi/access/logout" hidden>Çıkış</a>
+        </div>
+      </header>
+      <main id="main" tabindex="-1" aria-busy="true"><p class="loading">Panel yükleniyor…</p></main>
+      <footer class="footer">VOLTESA · ESA Elektromarket E-Ticaret</footer>
+    </div>
+  </div>
+  <noscript><p class="noscript">Paneli kullanmak için tarayıcınızda JavaScript’i açın.</p></noscript>
+</body>
+</html>

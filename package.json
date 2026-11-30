@@ -1,0 +1,12 @@
+{
+  "name": "voltesa-esa-eticaret",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "dev": "node local/server.mjs",
+    "test": "node --test",
+    "check": "node --check public/app.js && node --check scripts/set-telegram-webhook.mjs"
+  }
+}
